@@ -1,0 +1,59 @@
+---
+- name: Crear usuario de sistema para la aplicación
+  ansible.builtin.user:
+    name: "{{ app_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Crear directorio de la aplicación
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: "0755"
+
+- name: Copiar código de la aplicación
+  ansible.builtin.copy:
+    src: "{{ app_src_dir }}/{{ item }}"
+    dest: "{{ app_dir }}/{{ item }}"
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: "0644"
+  loop:
+    - app.py
+    - requirements.txt
+  notify: Reiniciar aplicación
+
+- name: Instalar dependencias en entorno virtual
+  ansible.builtin.pip:
+    requirements: "{{ app_dir }}/requirements.txt"
+    virtualenv: "{{ app_dir }}/venv"
+    virtualenv_command: python3 -m venv
+  notify: Reiniciar aplicación
+
+- name: Instalar servicio systemd
+  ansible.builtin.template:
+    src: app.service.j2
+    dest: "/etc/systemd/system/{{ app_name }}.service"
+    mode: "0644"
+  notify: Reiniciar aplicación
+
+- name: Habilitar e iniciar la aplicación
+  ansible.builtin.systemd_service:
+    name: "{{ app_name }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Aplicar reinicios pendientes
+  ansible.builtin.meta: flush_handlers
+
+- name: Comprobar endpoint de salud de la aplicación
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_port }}/health"
+  register: app_health
+  retries: 10
+  delay: 3
+  until: app_health.status == 200

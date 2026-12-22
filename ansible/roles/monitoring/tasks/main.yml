@@ -1,0 +1,75 @@
+---
+- name: Exigir contraseña de Grafana
+  ansible.builtin.assert:
+    that:
+      - grafana_admin_password is defined
+      - grafana_admin_password | length >= 8
+    fail_msg: "Define la variable de entorno GRAFANA_ADMIN_PASSWORD (mínimo 8 caracteres)."
+    quiet: true
+
+- name: Instalar Docker, Compose y Node Exporter
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+      - prometheus-node-exporter
+    state: present
+
+- name: Habilitar Docker y Node Exporter
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - docker
+    - prometheus-node-exporter
+
+- name: Crear directorio de monitoreo
+  ansible.builtin.file:
+    path: "{{ monitoring_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Copiar configuración de monitoreo
+  ansible.builtin.copy:
+    src: "{{ monitoring_src_dir }}/{{ item }}"
+    dest: "{{ monitoring_dir }}/"
+    mode: "0644"
+    directory_mode: "0755"
+  loop:
+    - docker-compose.yml
+    - prometheus
+    - grafana
+  notify: Reiniciar stack de monitoreo
+
+- name: Guardar contraseña de Grafana en archivo .env protegido
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ monitoring_dir }}/.env"
+    mode: "0600"
+  no_log: true
+  notify: Reiniciar stack de monitoreo
+
+- name: Levantar Prometheus y Grafana
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    state: present
+
+- name: Aplicar reinicios pendientes
+  ansible.builtin.meta: flush_handlers
+
+- name: Comprobar que Prometheus está listo
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9090/-/ready
+  register: monitoring_prom_ready
+  retries: 15
+  delay: 4
+  until: monitoring_prom_ready.status == 200
+
+- name: Comprobar que Grafana está listo
+  ansible.builtin.uri:
+    url: http://127.0.0.1:3000/api/health
+  register: monitoring_grafana_ready
+  retries: 15
+  delay: 4
+  until: monitoring_grafana_ready.status == 200
