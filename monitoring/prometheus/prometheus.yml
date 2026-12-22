@@ -1,0 +1,26 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+scrape_configs:
+  # Métricas propias de la aplicación (peticiones, códigos HTTP, latencia).
+  - job_name: app
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["127.0.0.1:8080"]
+        labels:
+          servicio: servicio-interno
+
+  # Métricas del sistema operativo de la VM (CPU, memoria, disco, red).
+  - job_name: node
+    static_configs:
+      - targets: ["127.0.0.1:9100"]
+        labels:
+          servicio: vm-azure
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
