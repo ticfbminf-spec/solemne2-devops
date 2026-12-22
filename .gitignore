@@ -3,13 +3,22 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+.coverage
+reporte-pruebas.xml
+build/
 
 # Terraform
 .terraform/
 *.tfstate
 *.tfstate.*
-.terraform.lock.hcl
+*.tfvars
+!*.tfvars.example
+tfplan
 crash.log
+
+# Ansible (inventario generado por Terraform)
+ansible/inventory.ini
+*.retry
 
 # Secrets / credentials
 .env
