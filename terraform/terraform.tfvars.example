@@ -1,2 +1,11 @@
 # Ejemplo de variables no sensibles.
+# Copia este archivo como terraform.tfvars y ajusta los valores.
 # No almacenes credenciales ni secretos en este archivo.
+
+location     = "westus2"          # la suscripción solo permite: westus2, northcentralus, southafricanorth, chilecentral, newzealandnorth
+vm_size      = "Standard_B2ats_v2"     # Standard_B1s no tenía capacidad en westus2
+admin_cidr   = "TU_IP_PUBLICA/32" # obtén tu IP con: curl -s https://ifconfig.me
+
+# SSH queda abierto a cualquier origen porque los runners de GitHub Actions
+# no tienen una IP fija. La VM solo acepta llave SSH (sin contraseña).
+ssh_source_cidr = "*"
