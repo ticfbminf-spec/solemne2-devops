@@ -1,0 +1,32 @@
+---
+# Configura la VM completa: sistema base, aplicación, proxy web y monitoreo.
+# Es idempotente: ejecutarlo de nuevo solo cambia lo que no coincide.
+- name: Configurar servidor del servicio interno
+  hosts: web
+  become: true
+
+  roles:
+    - role: common
+      tags: [common]
+    - role: app
+      tags: [app]
+    - role: nginx
+      tags: [nginx]
+    - role: monitoring
+      tags: [monitoring]
+
+  post_tasks:
+    - name: Verificar el servicio a través de Nginx
+      ansible.builtin.uri:
+        url: "http://127.0.0.1/health"
+        return_content: true
+      register: health_publico
+      retries: 10
+      delay: 3
+      until: health_publico.status == 200
+      tags: [always]
+
+    - name: Mostrar versión desplegada
+      ansible.builtin.debug:
+        msg: "Servicio OK - versión {{ health_publico.json.version }}"
+      tags: [always]

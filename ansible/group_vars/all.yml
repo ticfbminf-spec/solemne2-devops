@@ -1,0 +1,19 @@
+---
+# Aplicación
+app_name: servicio-interno
+app_user: appsvc
+app_dir: /opt/servicio-interno
+app_port: 8080
+app_version: dev
+# Carpeta con el código a desplegar. En el pipeline se reemplaza por el artefacto del build.
+app_src_dir: "{{ playbook_dir }}/../app"
+
+# Sistema
+swap_size_mb: 2048
+
+# Monitoreo
+monitoring_dir: /opt/monitoring
+monitoring_src_dir: "{{ playbook_dir }}/../monitoring"
+# La contraseña de Grafana se lee de la variable de entorno GRAFANA_ADMIN_PASSWORD
+# (en el pipeline viene de un secret). Nunca se guarda en el repositorio.
+grafana_admin_password: "{{ lookup('ansible.builtin.env', 'GRAFANA_ADMIN_PASSWORD') }}"

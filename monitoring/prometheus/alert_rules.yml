@@ -1,0 +1,59 @@
+groups:
+  - name: servicio-interno
+    rules:
+      - alert: AplicacionCaida
+        expr: up{job="app"} == 0
+        for: 1m
+        labels:
+          severidad: critica
+        annotations:
+          resumen: "La aplicación no responde a Prometheus"
+          descripcion: "El target {{ $labels.instance }} lleva más de 1 minuto sin responder."
+
+      - alert: TasaErroresAlta
+        expr: |
+          sum(rate(flask_http_request_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(flask_http_request_total[5m])), 0.001) > 0.05
+        for: 2m
+        labels:
+          severidad: advertencia
+        annotations:
+          resumen: "Más del 5 % de las peticiones terminan en error 5xx"
+
+      - alert: LatenciaP95Alta
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(flask_http_request_duration_seconds_bucket[5m]))) > 0.5
+        for: 2m
+        labels:
+          severidad: advertencia
+        annotations:
+          resumen: "La latencia p95 supera 500 ms"
+
+  - name: vm
+    rules:
+      - alert: CPUAlta
+        expr: 100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[2m]))) > 85
+        for: 2m
+        labels:
+          severidad: advertencia
+        annotations:
+          resumen: "Uso de CPU sobre 85 % durante 2 minutos"
+
+      - alert: MemoriaBaja
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 2m
+        labels:
+          severidad: advertencia
+        annotations:
+          resumen: "Queda menos del 10 % de memoria disponible"
+
+      - alert: DiscoCasiLleno
+        expr: |
+          node_filesystem_avail_bytes{mountpoint="/",fstype!="tmpfs"}
+            / node_filesystem_size_bytes{mountpoint="/",fstype!="tmpfs"} < 0.15
+        for: 5m
+        labels:
+          severidad: advertencia
+        annotations:
+          resumen: "Queda menos del 15 % de espacio en el disco raíz"

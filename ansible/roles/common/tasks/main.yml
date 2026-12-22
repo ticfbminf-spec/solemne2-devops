@@ -1,0 +1,41 @@
+---
+- name: Actualizar caché de paquetes
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Instalar paquetes base
+  ansible.builtin.apt:
+    name:
+      - curl
+      - ca-certificates
+      - python3-venv
+      - python3-pip
+    state: present
+
+- name: Revisar si existe el archivo de swap
+  ansible.builtin.stat:
+    path: /swapfile
+  register: common_swapfile
+
+# La VM B1s tiene 1 GB de RAM: el swap evita que el monitoreo deje sin memoria a la app.
+- name: Crear archivo de swap
+  ansible.builtin.command: "fallocate -l {{ swap_size_mb }}M /swapfile"
+  when: not common_swapfile.stat.exists
+  changed_when: true
+
+- name: Proteger el archivo de swap
+  ansible.builtin.file:
+    path: /swapfile
+    mode: "0600"
+
+- name: Formatear y activar swap
+  ansible.builtin.shell: "mkswap /swapfile && swapon /swapfile"
+  when: not common_swapfile.stat.exists
+  changed_when: true
+
+- name: Dejar swap persistente
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: "/swapfile none swap sw 0 0"
+    state: present

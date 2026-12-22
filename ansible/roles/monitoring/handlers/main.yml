@@ -1,0 +1,5 @@
+---
+- name: Reiniciar stack de monitoreo
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    state: restarted
